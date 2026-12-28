@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>433 MHz Wireless Signal Loss Alarm — Two-System Simulator</title>
+  <style>
+    :root {
+      --bg: #0e141c;
+      --card: #161f2b;
+      --content: #0f1722;
+      --border: #2a394c;
+      --fg: #e6eef8;
+      --muted: #93a4ba;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --accent: #06b6d4;
+    }
+    body.light {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --content: #f8fafc;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 13px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .pad { padding: 14px 16px; }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0; font-size: 18px; }
+    h2 { margin: 0; font-size: 14px; }
+    p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .badge {
+      padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--content);
+    }
+    button {
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--content); color: var(--fg); cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    button.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .bar {
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px;
+    }
+    canvas { display: block; width: 100%; height: 340px; touch-action: none; cursor: grab; background: var(--content); }
+    canvas:active { cursor: grabbing; }
+    .sliders {
+      padding: 12px 16px; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; font-size: 12px;
+    }
+    .slider-lbl { display: flex; justify-content: space-between; margin-bottom: 4px; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+    .stat { background: var(--content); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .stat-k { font-size: 11px; color: var(--muted); }
+    .stat-v { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .log {
+      height: 150px; overflow-y: auto; background: var(--content); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px; line-height: 1.5;
+    }
+    .wd-track { height: 10px; background: var(--content); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+    .wd-fill { height: 100%; width: 0%; transition: width 0.08s linear; }
+    pre {
+      margin: 0; overflow-x: auto; background: var(--content); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px; line-height: 1.5;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    td { padding: 7px 10px; border-top: 1px solid var(--border); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .hidden { display: none; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .pulse { animation: pulseDot 0.6s infinite; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="card pad header">
+      <div>
+        <div class="row">
+          <h1>433 MHz Wireless Signal Loss Alarm — Two-System Simulator</h1>
+          <span id="globalBadge" class="badge">INITIALIZING</span>
+        </div>
+        <p>Two separate Arduino Uno + 433 MHz ASK/OOK systems with zero wires between them. Drag either device away from the other to trigger the 3-second signal-loss alarm.</p>
+      </div>
+      <div class="row">
+        <button id="btnPlayPause" class="primary">Pause</button>
+        <button id="btnAudio">Buzzer Sound: OFF</button>
+        <button id="btnTheme">Light Mode</button>
+        <button id="btnReset">Reset</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="bar">
+        <div class="row">
+          <strong>Wireless Arena (10 m × 5 m scale)</strong>
+          <span style="color:var(--muted)">Distance: <strong id="lblDist" class="mono" style="color:var(--fg)">2.5 m</strong></span>
+          <span style="color:var(--muted)">Effective Range: <strong id="lblEffRange" class="mono" style="color:var(--fg)">5.0 m</strong></span>
+        </div>
+        <div class="row">
+          <button id="btnNear">In Range (2.0 m)</button>
+          <button id="btnFar">Out of Range (7.5 m)</button>
+          <button id="btnWall">Wall Obstacle: OFF</button>
+        </div>
+      </div>
+      <canvas id="arenaCanvas"></canvas>
+      <div class="sliders">
+        <label>
+          <div class="slider-lbl"><span>Distance Between Devices</span><strong id="valDist" class="mono">2.5 m</strong></div>
+          <input id="sliderDist" type="range" min="0.8" max="9.0" step="0.1" value="2.5" />
+        </label>
+        <label>
+          <div class="slider-lbl"><span>Simulated Link Range</span><strong id="valRange" class="mono">5.0 m</strong></div>
+          <input id="sliderRange" type="range" min="1.5" max="8.5" step="0.5" value="5.0" />
+        </label>
+        <label>
+          <div class="slider-lbl"><span>RF Noise / Packet Drop</span><strong id="valNoise" class="mono">0%</strong></div>
+          <input id="sliderNoise" type="range" min="0" max="80" step="5" value="0" />
+        </label>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <article class="card pad">
+        <div class="header">
+          <div>
+            <div class="row"><span id="txDot" class="dot" style="background:var(--success)"></span><h2>System 1 — Moving Unit (TX)</h2></div>
+            <p>Arduino Uno · 433 MHz TX (D12) · Separate Power</p>
+          </div>
+          <button id="btnTxPower">Power: ON</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-k">Packets Sent</div><div id="statTxSent" class="stat-v">0</div></div>
+          <div class="stat"><div class="stat-k">Rate / Speed</div><div class="stat-v">500 ms · 2k</div></div>
+          <div class="stat"><div class="stat-k">Payload</div><div class="stat-v">"PING" (4B)</div></div>
+        </div>
+        <div class="header" style="margin-bottom:6px;font-size:12px;">
+          <span style="color:var(--muted)">Serial Monitor (MovingUnit.ino · 9600 baud)</span>
+          <div class="row">
+            <button id="btnCorrupt">Corrupt Next CRC</button>
+            <button id="btnClearTx">Clear</button>
+          </div>
+        </div>
+        <div id="txLog" class="log"></div>
+      </article>
+
+      <article class="card pad">
+        <div class="header">
+          <div>
+            <div class="row"><span id="rxDot" class="dot" style="background:var(--success)"></span><h2>System 2 — Alarm Unit (RX + Buzzer)</h2></div>
+            <p>Arduino Uno · 433 MHz RX (D11) · Buzzer (D8) · Separate Power</p>
+          </div>
+          <button id="btnRxPower">Power: ON</button>
+        </div>
+        <div style="margin-top:10px;font-size:12px;">
+          <div class="slider-lbl"><span>Signal-Loss Watchdog (TIMEOUT_MS = 3000)</span><strong id="lblWd" class="mono">0.00 s / 3.00 s</strong></div>
+          <div class="wd-track"><div id="wdBar" class="wd-fill"></div></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-k">Valid PINGs</div><div id="statRxGood" class="stat-v">0</div></div>
+          <div class="stat"><div class="stat-k">Dropped / Bad</div><div id="statRxBad" class="stat-v">0</div></div>
+          <div class="stat"><div class="stat-k">Buzzer (D8)</div><div id="statBuzzer" class="stat-v">LOW (OFF)</div></div>
+        </div>
+        <div class="header" style="margin-bottom:6px;font-size:12px;">
+          <span style="color:var(--muted)">Serial Monitor (AlarmUnit.ino · 9600 baud)</span>
+          <button id="btnClearRx">Clear</button>
+        </div>
+        <div id="rxLog" class="log"></div>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="bar">
+        <div class="row">
+          <button data-tab="moving" class="tab-btn primary">MovingUnit.ino</button>
+          <button data-tab="alarm" class="tab-btn">AlarmUnit.ino</button>
+          <button data-tab="wiring" class="tab-btn">Wiring Table</button>
+          <button data-tab="packet" class="tab-btn">RH_ASK Frame & Notes</button>
+        </div>
+        <button id="btnCopy">Copy Sketch</button>
+      </div>
+      <div class="pad">
+        <div id="panel-moving" class="tab-panel"><pre id="codeMoving"></pre></div>
+        <div id="panel-alarm" class="tab-panel hidden"><pre id="codeAlarm"></pre></div>
+        <div id="panel-wiring" class="tab-panel hidden">
+          <div class="grid2">
+            <div class="card">
+              <div class="pad" style="font-weight:700;background:var(--content);">Moving Unit / Transmitter</div>
+              <table>
+                <tr><td class="mono">TX VCC</td><td>5V if rated for 5 V</td></tr>
+                <tr><td class="mono">TX GND</td><td>Arduino GND (Board 1)</td></tr>
+                <tr><td class="mono">TX DATA</td><td>Arduino D12 (Board 1)</td></tr>
+              </table>
+            </div>
+            <div class="card">
+              <div class="pad" style="font-weight:700;background:var(--content);">Alarm Unit / Receiver &amp; Buzzer</div>
+              <table>
+                <tr><td class="mono">RX VCC</td><td>5V if rated for 5 V</td></tr>
+                <tr><td class="mono">RX GND</td><td>Arduino GND (Board 2)</td></tr>
+                <tr><td class="mono">RX DATA</td><td>Arduino D11 (Board 2)</td></tr>
+                <tr><td class="mono">Buzzer S / IN</td><td>Arduino D8 (Board 2)</td></tr>
+                <tr><td class="mono">Buzzer VCC</td><td>Supply matching module rating</td></tr>
+                <tr><td class="mono">Buzzer GND</td><td>Arduino GND (Board 2)</td></tr>
+              </table>
+            </div>
+          </div>
+          <p style="margin-top:10px;">D10 is unused (leave unconnected). Some receivers have two DATA pins; use one. Bare or high-current buzzers need a suitable driver. Connect each unit's parts to its own board's GND.</p>
+        </div>
+        <div id="panel-packet" class="tab-panel hidden">
+          <div class="stat" style="margin-bottom:10px;">
+            <div style="font-weight:700;margin-bottom:4px;">Latest Encoded RadioHead (RH_ASK) Frame</div>
+            <div id="packetHex" class="mono" style="word-break:break-all;"></div>
+            <div id="packetSym" class="mono" style="color:var(--muted);margin-top:4px;word-break:break-all;"></div>
+          </div>
+          <div class="stat">
+            <div style="font-weight:700;margin-bottom:4px;">Distance limitation (PDF page 1)</div>
+            <p style="margin:0;">Real 433 MHz ASK/OOK modules detect whether messages arrive; they do not measure distance. A 5 m trigger cannot be guaranteed in hardware because walls, antennas, power, and interference change range. For a true measured 5 m cutoff, use UWB or another ranging sensor.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MOVING_INO = `#include <RH_ASK.h>
+#include <SPI.h>
+
+// Speed, RX pin, TX pin, PTT pin, inversion
+RH_ASK radio(2000, 11, 12, 10, false);
+const uint8_t message[] = { 80, 73, 78, 71 }; // PING
+
+void setup() {
+  Serial.begin(9600);
+  if (!radio.init()) {
+    Serial.println("Radio init failed");
+    while (true) delay(1000);
+  }
+}
+
+void loop() {
+  radio.send(message, sizeof(message));
+  radio.waitPacketSent();
+  delay(500);
+}`;
+
+    const ALARM_INO = `#include <RH_ASK.h>
+#include <SPI.h>
+#include <string.h>
+
+RH_ASK radio(2000, 11, 12, 10, false);
+const uint8_t BUZZER = 8;
+const unsigned long TIMEOUT_MS = 3000;
+unsigned long lastSeen;
+bool receivedOnce = false;
+
+void setup() {
+  pinMode(BUZZER, OUTPUT);
+  digitalWrite(BUZZER, HIGH);
+  Serial.begin(9600);
+  if (!radio.init()) {
+    Serial.println("Radio init failed");
+    while (true) delay(1000);
+  }
+  lastSeen = millis();
+}
+
+void loop() {
+  uint8_t buf[RH_ASK_MAX_MESSAGE_LEN];
+  uint8_t len = sizeof(buf);
+  if (radio.recv(buf, &len)) {
+    if (len == 4 && memcmp(buf, "PING", 4) == 0) {
+      lastSeen = millis();
+      receivedOnce = true;
+    }
+  }
+  bool alarmOn = !receivedOnce ||
+                 (millis() - lastSeen >= TIMEOUT_MS);
+  digitalWrite(BUZZER, alarmOn ? HIGH : LOW);
+}`;
+
+    const RH_SYMBOLS = [0xd, 0xe, 0x13, 0x15, 0x16, 0x19, 0x1a, 0x1c, 0x23, 0x25, 0x26, 0x29, 0x2a, 0x2c, 0x32, 0x34];
+    const PING = [80, 73, 78, 71];
+    const HEADERS = [0xff, 0xff, 0x00, 0x00];
+
+    function crcUpdate(crc, d) {
+      d ^= crc & 0xff;
+      d = (d ^ (d << 4)) & 0xff;
+      return ((((d << 8) | (crc >> 8)) ^ (d >> 4) ^ (d << 3)) & 0xffff);
+    }
+
+    function encodeFrame(payload, corrupt) {
+      const body = [payload.length + 7, ...HEADERS, ...payload];
+      let crc = 0xffff;
+      for (const b of body) crc = crcUpdate(crc, b);
+      const inv = (~crc) & 0xffff;
+      const msg = [...body, inv & 0xff, (inv >> 8) & 0xff];
+      if (corrupt) msg[5] ^= 1;
+      const symbols = [0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x38, 0x2c];
+      for (const b of msg) symbols.push(RH_SYMBOLS[b >> 4], RH_SYMBOLS[b & 0xf]);
+      return { msg, symbols, inv };
+    }
+
+    function validateMsg(msg) {
+      let crc = 0xffff;
+      for (const b of msg) crc = crcUpdate(crc, b);
+      const ok = crc === 0xf0b8;
+      const pl = msg.slice(5, 5 + (msg[0] - 7));
+      const isPing = ok && pl.length === 4 && pl[0] === 80 && pl[1] === 73 && pl[2] === 78 && pl[3] === 71;
+      return { crc, ok, isPing };
+    }
+
+    const WORLD_W = 10, WORLD_H = 5, TIMEOUT_MS = 3000, TX_MS = 500, WALL_X = 5;
+    const state = {
+      running: true, simMs: 0, txPower: true, rxPower: true, wall: false, audio: false,
+      corruptNext: false, baseRange: 5.0, noise: 0,
+      alarmPos: { x: 2.2, y: 2.55 }, movingPos: { x: 4.7, y: 2.55 },
+      txAccum: 300, txLed: 0, rxLed: 0, lastSeen: 0, receivedOnce: false,
+      alarmOn: true, prevAlarm: true, sent: 0, good: 0, bad: 0,
+      waves: [], drag: null, offset: { x: 0, y: 0 }, lastTs: performance.now()
+    };
+
+    let ac = null, gain = null;
+    function syncAudio() {
+      const on = state.running && state.audio && state.rxPower && state.alarmOn;
+      if (!ac && on) {
+        try {
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2800;
+          gain = ac.createGain(); gain.gain.value = 0;
+          const osc = ac.createOscillator(); osc.type = 'square'; osc.frequency.value = 2200;
+          osc.connect(f); f.connect(gain); gain.connect(ac.destination); osc.start();
+        } catch (_) {}
+      }
+      if (ac && gain) {
+        if (ac.state === 'suspended' && on) ac.resume().catch(() => {});
+        gain.gain.setTargetAtTime(on ? 0.045 : 0, ac.currentTime, 0.015);
+      }
+    }
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const distM = () => Math.hypot(state.movingPos.x - state.alarmPos.x, state.movingPos.y - state.alarmPos.y);
+    const hitsWall = () => state.wall && ((state.alarmPos.x < WALL_X && state.movingPos.x > WALL_X) || (state.movingPos.x < WALL_X && state.alarmPos.x > WALL_X));
+    const effRange = () => hitsWall() ? Math.max(0.8, +(state.baseRange * 0.5).toFixed(1)) : state.baseRange;
+
+    const canvas = document.getElementById('arenaCanvas');
+    const ctx = canvas.getContext('2d');
+    const txLog = document.getElementById('txLog');
+    const rxLog = document.getElementById('rxLog');
+
+    function logLine(el, text, tone) {
+      const d = document.createElement('div');
+      const t = document.createElement('span');
+      t.textContent = `[${(state.simMs / 1000).toFixed(2).padStart(5, '0')}s] `;
+      t.style.color = 'var(--muted)';
+      const m = document.createElement('span');
+      m.textContent = text;
+      if (tone === 'err') m.style.color = 'var(--error)';
+      else if (tone === 'ok') m.style.color = 'var(--success)';
+      else if (tone === 'warn') m.style.color = 'var(--warning)';
+      d.appendChild(t); d.appendChild(m); el.appendChild(d);
+      while (el.children.length > 60) el.removeChild(el.firstChild);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function showPacket(frame, res) {
+      document.getElementById('packetHex').textContent =
+        `Bytes (11): ${frame.msg.map(b => '0x' + b.toString(16).padStart(2, '0').toUpperCase()).join(' ')} | RX CRC residue: 0x${res.crc.toString(16).padStart(4, '0').toUpperCase()} (${res.ok ? 'VALID' : 'INVALID'})`;
+      document.getElementById('packetSym').textContent =
+        `4-to-6 bit symbols (${frame.symbols.length}, 2000 bps ≈ 90 ms): ${frame.symbols.map(s => '0x' + s.toString(16).padStart(2, '0')).join(' ')}`;
+    }
+
+    function sendPacket() {
+      const corrupt = state.corruptNext; state.corruptNext = false;
+      const frame = encodeFrame(PING, corrupt);
+      const res = validateMsg(frame.msg);
+      showPacket(frame, res);
+      state.sent++; state.txLed = 110;
+      const d = distM(), er = effRange(), drop = !corrupt && (Math.random() * 100 < state.noise);
+      logLine(txLog, corrupt ? `TX #${state.sent}: PING (1 bit flipped)` : `TX #${state.sent}: PING [len=4, ~CRC=0x${frame.inv.toString(16).padStart(4, '0').toUpperCase()}]`, corrupt ? 'warn' : '');
+      state.waves.push({ ox: state.movingPos.x, oy: state.movingPos.y, r: 0.2, maxR: er, hit: d, inRange: d <= er, drop, corrupt, delivered: false, frame });
+    }
+
+    function receivePacket(w) {
+      if (!state.rxPower || !w.inRange) return;
+      if (w.drop) { state.bad++; logLine(rxLog, 'DROP: RF noise corrupted frame (CRC fail)', 'warn'); return; }
+      const r = validateMsg(w.frame.msg);
+      if (!r.ok) { state.bad++; logLine(rxLog, `DROP: bad CRC (residue 0x${r.crc.toString(16).padStart(4, '0').toUpperCase()})`, 'warn'); return; }
+      if (r.isPing) {
+        state.good++; state.rxLed = 130; state.lastSeen = state.simMs; state.receivedOnce = true;
+        logLine(rxLog, 'RX: PING received (len=4, CRC=0xF0B8 OK)', 'ok');
+      }
+    }
+
+    function palette() {
+      const s = getComputedStyle(document.body);
+      return {
+        bg: s.getPropertyValue('--content').trim(), card: s.getPropertyValue('--card').trim(),
+        border: s.getPropertyValue('--border').trim(), fg: s.getPropertyValue('--fg').trim(),
+        muted: s.getPropertyValue('--muted').trim(), primary: s.getPropertyValue('--primary').trim(),
+        success: s.getPropertyValue('--success').trim(), warning: s.getPropertyValue('--warning').trim(),
+        error: s.getPropertyValue('--error').trim(), accent: s.getPropertyValue('--accent').trim(),
+      };
+    }
+
+    function resize() {
+      const r = canvas.getBoundingClientRect();
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.round(r.width * dpr));
+      canvas.height = Math.max(1, Math.round(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    const toS = (wx, wy, w, h) => ({ x: 24 + (wx / WORLD_W) * (w - 48), y: 20 + (wy / WORLD_H) * (h - 40) });
+    const toW = (sx, sy, w, h) => ({ x: clamp(((sx - 24) / (w - 48)) * WORLD_W, 0.85, WORLD_W - 0.85), y: clamp(((sy - 20) / (h - 40)) * WORLD_H, 0.85, WORLD_H - 0.85) });
+
+    function rrect(x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    function drawUnit(p, isTx, c) {
+      const w = 136, h = 86, x = p.x - w / 2, y = p.y - h / 2;
+      const pow = isTx ? state.txPower : state.rxPower;
+      const led = isTx ? state.txLed > 0 : state.rxLed > 0;
+      const alm = !isTx && state.rxPower && state.alarmOn;
+
+      ctx.save(); ctx.shadowColor = alm ? c.error : 'rgba(0,0,0,0.25)'; ctx.shadowBlur = alm ? 18 : 10; ctx.shadowOffsetY = 3;
+      rrect(x, y, w, h, 10); ctx.fillStyle = c.card; ctx.fill(); ctx.restore();
+      rrect(x, y, w, h, 10); ctx.lineWidth = alm ? 2.2 : 1.5;
+      ctx.strokeStyle = !pow ? c.border : alm ? c.error : isTx ? c.primary : c.accent; ctx.stroke();
+
+      ctx.fillStyle = !pow ? c.muted : alm ? c.error : isTx ? c.primary : c.accent;
+      ctx.font = '700 9.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(isTx ? 'SYSTEM 1 · MOVING UNIT' : 'SYSTEM 2 · ALARM UNIT', x + 9, y + 15);
+
+      rrect(x + 10, y + 24, 58, 42, 4); ctx.fillStyle = pow ? '#1d4ed8' : '#475569'; ctx.globalAlpha = pow ? 0.92 : 0.45; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(x + 7, y + 35, 8, 12);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 30, y + 47, 28, 9);
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '700 8px monospace'; ctx.fillText('UNO', x + 32, y + 37);
+      ctx.fillStyle = c.fg; ctx.font = '600 9px monospace'; ctx.fillText(isTx ? 'D12→TX' : 'D11←RX', x + 10, y + 79);
+
+      const rx = x + 78, ry = y + 26;
+      rrect(rx, ry, 46, 30, 4); ctx.fillStyle = pow ? '#15803d' : '#475569'; ctx.globalAlpha = pow ? 0.9 : 0.45; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#f8fafc'; ctx.font = '700 8px monospace'; ctx.fillText(isTx ? '433 TX' : '433 RX', rx + 6, ry + 13);
+      ctx.font = '600 7px monospace'; ctx.fillText(isTx ? 'ASK' : 'OOK', rx + 13, ry + 24);
+
+      ctx.beginPath(); ctx.moveTo(rx + 39, ry); ctx.lineTo(rx + 39, ry - 12); ctx.strokeStyle = pow ? c.fg : c.muted; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx + 39, ry - 13, 2.5, 0, Math.PI * 2); ctx.fillStyle = led ? (isTx ? c.success : c.accent) : c.muted; ctx.fill();
+
+      if (isTx) {
+        ctx.beginPath(); ctx.arc(x + 86, y + 69, 4.5, 0, Math.PI * 2); ctx.fillStyle = !pow ? '#475569' : led ? c.success : '#166534'; ctx.fill();
+        ctx.fillStyle = c.muted; ctx.font = '700 8px monospace'; ctx.fillText(pow ? 'BAT ON' : 'OFF', x + 95, y + 72);
+      } else {
+        ctx.beginPath(); ctx.arc(x + 84, y + 69, 4, 0, Math.PI * 2); ctx.fillStyle = !pow ? '#475569' : led ? c.accent : '#1e3a5f'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 114, y + 68, 7, 0, Math.PI * 2); ctx.fillStyle = alm ? c.error : '#334155'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 114, y + 68, 2.2, 0, Math.PI * 2); ctx.fillStyle = '#0f172a'; ctx.fill();
+        ctx.fillStyle = c.muted; ctx.font = '700 8px monospace'; ctx.fillText('RX', x + 91, y + 72);
+        if (alm) {
+          const ph = (state.simMs % 600) / 600;
+          for (let i = 0; i < 2; i++) {
+            const q = (ph + i * 0.5) % 1;
+            ctx.beginPath(); ctx.arc(x + 114, y + 68, 9 + q * 18, 0, Math.PI * 2);
+            ctx.strokeStyle = c.error; ctx.globalAlpha = 1 - q; ctx.lineWidth = 1.8; ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    function draw() {
+      const r = canvas.getBoundingClientRect(), w = r.width, h = r.height, c = palette(), ppm = (w - 48) / WORLD_W;
+      ctx.clearRect(0, 0, w, h); ctx.fillStyle = c.bg; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = c.muted; ctx.globalAlpha = 0.13; ctx.lineWidth = 1;
+      for (let gx = 0; gx <= WORLD_W; gx++) { const p = toS(gx, 0, w, h); ctx.beginPath(); ctx.moveTo(p.x, 12); ctx.lineTo(p.x, h - 22); ctx.stroke(); }
+      for (let gy = 0; gy <= WORLD_H; gy++) { const p = toS(0, gy, w, h); ctx.beginPath(); ctx.moveTo(24, p.y); ctx.lineTo(w - 24, p.y); ctx.stroke(); }
+      ctx.globalAlpha = 0.7; ctx.fillStyle = c.muted; ctx.font = '500 10px monospace'; ctx.textAlign = 'center';
+      for (let gx = 0; gx <= WORLD_W; gx++) { const p = toS(gx, WORLD_H, w, h); ctx.fillText(gx + 'm', p.x, h - 7); }
+      ctx.globalAlpha = 1;
+
+      const a = toS(state.alarmPos.x, state.alarmPos.y, w, h), m = toS(state.movingPos.x, state.movingPos.y, w, h);
+      const d = distM(), er = effRange(), ok = d <= er;
+
+      ctx.save(); ctx.beginPath(); ctx.arc(a.x, a.y, er * ppm, 0, Math.PI * 2);
+      ctx.fillStyle = ok ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)'; ctx.fill();
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = ok ? c.success : c.error; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+
+      if (state.wall) {
+        const wp = toS(WALL_X, 0, w, h);
+        ctx.fillStyle = c.warning; ctx.globalAlpha = 0.28; ctx.fillRect(wp.x - 6, 20, 12, h - 46);
+        ctx.globalAlpha = 0.85; ctx.strokeStyle = c.warning; ctx.strokeRect(wp.x - 6, 20, 12, h - 46);
+        ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('WALL (-50% range)', wp.x, 14); ctx.globalAlpha = 1;
+      }
+
+      for (const wv of state.waves) {
+        const op = toS(wv.ox, wv.oy, w, h), rad = wv.r * ppm;
+        ctx.beginPath(); ctx.arc(op.x, op.y, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = (wv.corrupt || wv.drop) ? c.warning : wv.inRange ? c.accent : c.error;
+        ctx.globalAlpha = Math.max(0, 1 - wv.r / wv.maxR) * 0.72; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
+        if (wv.r < wv.hit && wv.r < wv.maxR) {
+          const f = wv.r / Math.max(0.01, wv.hit);
+          ctx.beginPath(); ctx.arc(op.x + (a.x - op.x) * f, op.y + (a.y - op.y) * f, 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = (wv.corrupt || wv.drop) ? c.warning : c.accent; ctx.fill();
+        }
+      }
+
+      ctx.save(); ctx.beginPath(); ctx.setLineDash([4, 4]); ctx.moveTo(a.x, a.y); ctx.lineTo(m.x, m.y);
+      ctx.strokeStyle = (!state.txPower || !state.rxPower) ? c.muted : ok ? c.success : c.error;
+      ctx.globalAlpha = 0.65; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore();
+
+      const mx = (a.x + m.x) / 2, my = (a.y + m.y) / 2 - 10;
+      const txt = `${d.toFixed(1)} m ${ok ? '· IN RANGE' : '· OUT OF RANGE'}`;
+      ctx.font = '700 11px monospace'; const tw = ctx.measureText(txt).width + 14;
+      rrect(mx - tw / 2, my - 11, tw, 20, 10); ctx.fillStyle = c.card; ctx.fill();
+      ctx.strokeStyle = ok ? c.success : c.error; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = ok ? c.success : c.error; ctx.textAlign = 'center'; ctx.fillText(txt, mx, my + 3);
+
+      drawUnit(a, false, c); drawUnit(m, true, c);
+      ctx.fillStyle = c.muted; ctx.font = '500 11px system-ui, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('Drag either device · No wires between System 1 and System 2', 26, 20);
+    }
+
+    function syncUI() {
+      const d = distM(), er = effRange();
+      document.getElementById('lblDist').textContent = `${d.toFixed(1)} m`;
+      document.getElementById('lblEffRange').textContent = `${er.toFixed(1)} m`;
+      document.getElementById('valDist').textContent = `${d.toFixed(1)} m`;
+      document.getElementById('sliderDist').value = clamp(d, 0.8, 9.0).toFixed(1);
+      document.getElementById('valRange').textContent = `${state.baseRange.toFixed(1)} m`;
+      document.getElementById('valNoise').textContent = `${state.noise}%`;
+      document.getElementById('statTxSent').textContent = state.sent;
+      document.getElementById('statRxGood').textContent = state.good;
+      document.getElementById('statRxBad').textContent = state.bad;
+
+      const elap = state.rxPower ? Math.min(TIMEOUT_MS, state.simMs - state.lastSeen) : 0;
+      const pct = state.rxPower ? (state.receivedOnce ? clamp((elap / TIMEOUT_MS) * 100, 0, 100) : 100) : 0;
+      const bar = document.getElementById('wdBar');
+      bar.style.width = `${pct}%`;
+      bar.style.background = !state.rxPower ? 'var(--muted)' : state.alarmOn ? 'var(--error)' : elap > 1500 ? 'var(--warning)' : 'var(--success)';
+      document.getElementById('lblWd').textContent = state.rxPower ? `${(elap / 1000).toFixed(2)} s / 3.00 s` : 'OFFLINE';
+
+      const bz = document.getElementById('statBuzzer');
+      bz.textContent = !state.rxPower ? 'OFFLINE' : state.alarmOn ? 'HIGH (ALARM)' : 'LOW (OFF)';
+      bz.style.color = !state.rxPower ? 'var(--muted)' : state.alarmOn ? 'var(--error)' : 'var(--success)';
+
+      const badge = document.getElementById('globalBadge'), rxDot = document.getElementById('rxDot');
+      document.getElementById('txDot').style.background = state.txPower ? 'var(--success)' : 'var(--muted)';
+      if (!state.rxPower) { badge.textContent = 'ALARM UNIT OFF'; badge.style.color = 'var(--muted)'; badge.style.borderColor = 'var(--border)'; rxDot.style.background = 'var(--muted)'; rxDot.classList.remove('pulse'); }
+      else if (state.alarmOn) { badge.textContent = 'ALARM ACTIVE · SIGNAL LOST'; badge.style.color = 'var(--error)'; badge.style.borderColor = 'var(--error)'; rxDot.style.background = 'var(--error)'; rxDot.classList.add('pulse'); }
+      else if (elap > 1100) { badge.textContent = `NO PING (${((TIMEOUT_MS - elap) / 1000).toFixed(1)}s LEFT)`; badge.style.color = 'var(--warning)'; badge.style.borderColor = 'var(--warning)'; rxDot.style.background = 'var(--warning)'; rxDot.classList.remove('pulse'); }
+      else { badge.textContent = '433 MHz LINK OK'; badge.style.color = 'var(--success)'; badge.style.borderColor = 'var(--success)'; rxDot.style.background = 'var(--success)'; rxDot.classList.remove('pulse'); }
+
+      document.getElementById('btnTxPower').textContent = state.txPower ? 'Power: ON' : 'Power: OFF';
+      document.getElementById('btnRxPower').textContent = state.rxPower ? 'Power: ON' : 'Power: OFF';
+    }
+
+    function tick(now) {
+      const dt = Math.min(80, Math.max(0, now - state.lastTs)); state.lastTs = now;
+      if (state.running) {
+        state.simMs += dt; state.txLed = Math.max(0, state.txLed - dt); state.rxLed = Math.max(0, state.rxLed - dt);
+        if (state.txPower) {
+          state.txAccum += dt;
+          if (state.txAccum >= TX_MS) { state.txAccum -= TX_MS; sendPacket(); }
+        }
+        const nw = [];
+        for (const wv of state.waves) {
+          wv.r += (8.5 * dt) / 1000;
+          if (!wv.delivered && wv.r >= wv.hit) { wv.delivered = true; receivePacket(wv); }
+          if (wv.r < wv.maxR) nw.push(wv);
+        }
+        state.waves = nw;
+        if (state.rxPower) {
+          state.alarmOn = !state.receivedOnce || (state.simMs - state.lastSeen >= TIMEOUT_MS);
+          if (state.alarmOn !== state.prevAlarm) {
+            state.prevAlarm = state.alarmOn;
+            logLine(rxLog, state.alarmOn ? 'ALARM ON (no PING for 3s) -> D8 HIGH' : 'ALARM OFF (signal OK) -> D8 LOW', state.alarmOn ? 'err' : 'ok');
+          }
+        } else { state.alarmOn = false; }
+      }
+      syncAudio(); syncUI(); draw(); requestAnimationFrame(tick);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+      const a = toS(state.alarmPos.x, state.alarmPos.y, r.width, r.height);
+      const m = toS(state.movingPos.x, state.movingPos.y, r.width, r.height);
+      const wp = toW(px, py, r.width, r.height);
+      if (Math.abs(px - m.x) < 70 && Math.abs(py - m.y) < 46) { state.drag = 'm'; state.offset = { x: state.movingPos.x - wp.x, y: state.movingPos.y - wp.y }; canvas.setPointerCapture(e.pointerId); }
+      else if (Math.abs(px - a.x) < 70 && Math.abs(py - a.y) < 46) { state.drag = 'a'; state.offset = { x: state.alarmPos.x - wp.x, y: state.alarmPos.y - wp.y }; canvas.setPointerCapture(e.pointerId); }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.drag) return;
+      const r = canvas.getBoundingClientRect(), wp = toW(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+      const nx = clamp(wp.x + state.offset.x, 0.85, WORLD_W - 0.85), ny = clamp(wp.y + state.offset.y, 0.85, WORLD_H - 0.85);
+      if (state.drag === 'm') { state.movingPos.x = nx; state.movingPos.y = ny; } else { state.alarmPos.x = nx; state.alarmPos.y = ny; }
+    });
+    canvas.addEventListener('pointerup', () => { state.drag = null; });
+    canvas.addEventListener('pointercancel', () => { state.drag = null; });
+
+    document.getElementById('btnPlayPause').addEventListener('click', (e) => { state.running = !state.running; e.target.textContent = state.running ? 'Pause' : 'Resume'; });
+    document.getElementById('btnAudio').addEventListener('click', (e) => { state.audio = !state.audio; e.target.textContent = `Buzzer Sound: ${state.audio ? 'ON' : 'OFF'}`; syncAudio(); });
+    document.getElementById('btnTheme').addEventListener('click', (e) => { const lt = document.body.classList.toggle('light'); e.target.textContent = lt ? 'Dark Mode' : 'Light Mode'; });
+    document.getElementById('btnReset').addEventListener('click', () => {
+      state.alarmPos = { x: 2.2, y: 2.55 }; state.movingPos = { x: 4.7, y: 2.55 };
+      state.wall = false; state.noise = 0; state.baseRange = 5.0; state.txPower = true; state.rxPower = true;
+      document.getElementById('sliderRange').value = '5.0'; document.getElementById('sliderNoise').value = '0';
+      document.getElementById('btnWall').textContent = 'Wall Obstacle: OFF';
+    });
+    document.getElementById('btnNear').addEventListener('click', () => { state.alarmPos = { x: 2.2, y: 2.55 }; state.movingPos = { x: 4.2, y: 2.55 }; });
+    document.getElementById('btnFar').addEventListener('click', () => { state.alarmPos = { x: 1.4, y: 2.55 }; state.movingPos = { x: 8.9, y: 2.55 }; });
+    document.getElementById('btnWall').addEventListener('click', (e) => { state.wall = !state.wall; e.target.textContent = `Wall Obstacle: ${state.wall ? 'ON' : 'OFF'}`; logLine(rxLog, state.wall ? 'ENV: Wall added (range halved)' : 'ENV: Wall removed', 'warn'); });
+    document.getElementById('sliderDist').addEventListener('input', (e) => {
+      const target = parseFloat(e.target.value), dx = state.movingPos.x - state.alarmPos.x, dy = state.movingPos.y - state.alarmPos.y, cur = Math.hypot(dx, dy);
+      const ux = cur > 0.01 ? dx / cur : 1, uy = cur > 0.01 ? dy / cur : 0;
+      let nx = state.alarmPos.x + ux * target, ny = state.alarmPos.y + uy * target;
+      if (nx > WORLD_W - 0.9 || nx < 0.9) { state.alarmPos.x = clamp((WORLD_W - target) / 2, 0.9, WORLD_W - 0.9); nx = clamp(state.alarmPos.x + target, 0.9, WORLD_W - 0.9); ny = state.alarmPos.y; }
+      state.movingPos.x = nx; state.movingPos.y = clamp(ny, 0.9, WORLD_H - 0.9);
+    });
+    document.getElementById('sliderRange').addEventListener('input', (e) => { state.baseRange = parseFloat(e.target.value); });
+    document.getElementById('sliderNoise').addEventListener('input', (e) => { state.noise = parseInt(e.target.value, 10); });
+    document.getElementById('btnTxPower').addEventListener('click', () => { state.txPower = !state.txPower; state.txAccum = 0; logLine(txLog, state.txPower ? 'Power ON' : 'Power OFF', state.txPower ? 'ok' : 'warn'); });
+    document.getElementById('btnRxPower').addEventListener('click', () => {
+      state.rxPower = !state.rxPower;
+      if (state.rxPower) { state.lastSeen = state.simMs; state.receivedOnce = false; state.alarmOn = true; state.prevAlarm = true; logLine(rxLog, 'Power ON -> waiting for PING...', ''); }
+      else { state.alarmOn = false; logLine(rxLog, 'Power OFF', 'warn'); }
+    });
+    document.getElementById('btnCorrupt').addEventListener('click', () => { state.corruptNext = true; logLine(txLog, 'Queued 1-bit CRC error on next packet', 'warn'); });
+    document.getElementById('btnClearTx').addEventListener('click', () => { txLog.textContent = ''; });
+    document.getElementById('btnClearRx').addEventListener('click', () => { rxLog.textContent = ''; });
+
+    let activeTab = 'moving';
+    document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+      activeTab = b.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('primary', x.dataset.tab === activeTab));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'panel-' + activeTab));
+      document.getElementById('btnCopy').style.display = (activeTab === 'moving' || activeTab === 'alarm') ? 'inline-block' : 'none';
+    }));
+    document.getElementById('btnCopy').addEventListener('click', async (e) => {
+      try { await navigator.clipboard.writeText(activeTab === 'moving' ? MOVING_INO : ALARM_INO); e.target.textContent = 'Copied!'; setTimeout(() => e.target.textContent = 'Copy Sketch', 1200); } catch (_) {}
+    });
+
+    document.getElementById('codeMoving').textContent = MOVING_INO;
+    document.getElementById('codeAlarm').textContent = ALARM_INO;
+    const initF = encodeFrame(PING, false); showPacket(initF, validateMsg(initF.msg));
+    logLine(txLog, 'Power ON -> RH_ASK(2000, 11, 12, 10, false) ready', 'ok');
+    logLine(rxLog, 'Power ON -> Alarm Unit ready (waiting for PING...)', '');
+    window.addEventListener('resize', resize);
+    resize();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
