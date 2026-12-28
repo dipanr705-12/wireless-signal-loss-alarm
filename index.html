@@ -6,12 +6,12 @@
   <title>433 MHz Wireless Signal Loss Alarm — Two-System Simulator</title>
   <style>
     :root {
-      --bg: #0e141c;
-      --card: #161f2b;
-      --content: #0f1722;
-      --border: #2a394c;
-      --fg: #e6eef8;
-      --muted: #93a4ba;
+      --bg: #0c0f12;
+      --card: #14191f;
+      --content: #0d1216;
+      --border: #25303a;
+      --fg: #e8eef4;
+      --muted: #93a3b1;
       --primary: #3b82f6;
       --primary-fg: #ffffff;
       --success: #22c55e;
@@ -333,7 +333,7 @@ void loop() {
     const state = {
       running: true, simMs: 0, txPower: true, rxPower: true, wall: false, audio: false,
       corruptNext: false, baseRange: 5.0, noise: 0,
-      alarmPos: { x: 2.2, y: 2.55 }, movingPos: { x: 4.7, y: 2.55 },
+      alarmPos: { x: 2.0, y: 2.65 }, movingPos: { x: 5.0, y: 2.65 },
       txAccum: 300, txLed: 0, rxLed: 0, lastSeen: 0, receivedOnce: false,
       alarmOn: true, prevAlarm: true, sent: 0, good: 0, bad: 0,
       waves: [], drag: null, offset: { x: 0, y: 0 }, lastTs: performance.now()
@@ -439,7 +439,7 @@ void loop() {
     }
 
     function drawUnit(p, isTx, c) {
-      const w = 136, h = 86, x = p.x - w / 2, y = p.y - h / 2;
+      const w = 148, h = 88, x = p.x - w / 2, y = p.y - h / 2;
       const pow = isTx ? state.txPower : state.rxPower;
       const led = isTx ? state.txLed > 0 : state.rxLed > 0;
       const alm = !isTx && state.rxPower && state.alarmOn;
@@ -449,37 +449,40 @@ void loop() {
       rrect(x, y, w, h, 10); ctx.lineWidth = alm ? 2.2 : 1.5;
       ctx.strokeStyle = !pow ? c.border : alm ? c.error : isTx ? c.primary : c.accent; ctx.stroke();
 
+      // Antenna mast rising cleanly from top-right edge (never overlaps header text)
+      const antX = x + w - 18;
+      ctx.beginPath(); ctx.moveTo(antX, y); ctx.lineTo(antX, y - 16); ctx.strokeStyle = pow ? c.fg : c.muted; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.beginPath(); ctx.arc(antX, y - 18, 3, 0, Math.PI * 2); ctx.fillStyle = led ? (isTx ? c.success : c.accent) : c.muted; ctx.fill();
+
       ctx.fillStyle = !pow ? c.muted : alm ? c.error : isTx ? c.primary : c.accent;
       ctx.font = '700 9.5px system-ui, sans-serif'; ctx.textAlign = 'left';
       ctx.fillText(isTx ? 'SYSTEM 1 · MOVING UNIT' : 'SYSTEM 2 · ALARM UNIT', x + 9, y + 15);
 
-      rrect(x + 10, y + 24, 58, 42, 4); ctx.fillStyle = pow ? '#1d4ed8' : '#475569'; ctx.globalAlpha = pow ? 0.92 : 0.45; ctx.fill(); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#94a3b8'; ctx.fillRect(x + 7, y + 35, 8, 12);
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 30, y + 47, 28, 9);
-      ctx.fillStyle = '#e2e8f0'; ctx.font = '700 8px monospace'; ctx.fillText('UNO', x + 32, y + 37);
-      ctx.fillStyle = c.fg; ctx.font = '600 9px monospace'; ctx.fillText(isTx ? 'D12→TX' : 'D11←RX', x + 10, y + 79);
+      rrect(x + 10, y + 25, 60, 42, 4); ctx.fillStyle = pow ? '#1d4ed8' : '#475569'; ctx.globalAlpha = pow ? 0.92 : 0.45; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(x + 7, y + 36, 8, 12);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 30, y + 48, 28, 9);
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '700 8px monospace'; ctx.fillText('UNO', x + 32, y + 38);
+      ctx.fillStyle = c.fg; ctx.font = '600 9px monospace'; ctx.fillText(isTx ? 'D12→TX' : 'D11←RX', x + 10, y + 80);
 
-      const rx = x + 78, ry = y + 26;
-      rrect(rx, ry, 46, 30, 4); ctx.fillStyle = pow ? '#15803d' : '#475569'; ctx.globalAlpha = pow ? 0.9 : 0.45; ctx.fill(); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#f8fafc'; ctx.font = '700 8px monospace'; ctx.fillText(isTx ? '433 TX' : '433 RX', rx + 6, ry + 13);
-      ctx.font = '600 7px monospace'; ctx.fillText(isTx ? 'ASK' : 'OOK', rx + 13, ry + 24);
-
-      ctx.beginPath(); ctx.moveTo(rx + 39, ry); ctx.lineTo(rx + 39, ry - 12); ctx.strokeStyle = pow ? c.fg : c.muted; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.beginPath(); ctx.arc(rx + 39, ry - 13, 2.5, 0, Math.PI * 2); ctx.fillStyle = led ? (isTx ? c.success : c.accent) : c.muted; ctx.fill();
+      const rx = x + 84, ry = y + 27;
+      rrect(rx, ry, 52, 30, 4); ctx.fillStyle = pow ? '#15803d' : '#475569'; ctx.globalAlpha = pow ? 0.9 : 0.45; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#f8fafc'; ctx.font = '700 8.5px monospace'; ctx.fillText(isTx ? '433 TX' : '433 RX', rx + 8, ry + 13);
+      ctx.font = '600 7.5px monospace'; ctx.fillText(isTx ? 'ASK' : 'OOK', rx + 15, ry + 24);
 
       if (isTx) {
-        ctx.beginPath(); ctx.arc(x + 86, y + 69, 4.5, 0, Math.PI * 2); ctx.fillStyle = !pow ? '#475569' : led ? c.success : '#166534'; ctx.fill();
-        ctx.fillStyle = c.muted; ctx.font = '700 8px monospace'; ctx.fillText(pow ? 'BAT ON' : 'OFF', x + 95, y + 72);
+        ctx.beginPath(); ctx.arc(x + 92, y + 71, 4.5, 0, Math.PI * 2); ctx.fillStyle = !pow ? '#475569' : led ? c.success : '#166534'; ctx.fill();
+        if (led) { ctx.beginPath(); ctx.arc(x + 92, y + 71, 9, 0, Math.PI * 2); ctx.fillStyle = 'rgba(34,197,94,0.3)'; ctx.fill(); }
+        ctx.fillStyle = c.muted; ctx.font = '700 8.5px monospace'; ctx.fillText(pow ? 'BAT ON' : 'OFF', x + 101, y + 74);
       } else {
-        ctx.beginPath(); ctx.arc(x + 84, y + 69, 4, 0, Math.PI * 2); ctx.fillStyle = !pow ? '#475569' : led ? c.accent : '#1e3a5f'; ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 114, y + 68, 7, 0, Math.PI * 2); ctx.fillStyle = alm ? c.error : '#334155'; ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 114, y + 68, 2.2, 0, Math.PI * 2); ctx.fillStyle = '#0f172a'; ctx.fill();
-        ctx.fillStyle = c.muted; ctx.font = '700 8px monospace'; ctx.fillText('RX', x + 91, y + 72);
+        ctx.beginPath(); ctx.arc(x + 90, y + 71, 4, 0, Math.PI * 2); ctx.fillStyle = !pow ? '#475569' : led ? c.accent : '#1e3a5f'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 122, y + 70, 7, 0, Math.PI * 2); ctx.fillStyle = alm ? c.error : '#334155'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 122, y + 70, 2.2, 0, Math.PI * 2); ctx.fillStyle = '#0f172a'; ctx.fill();
+        ctx.fillStyle = c.muted; ctx.font = '700 8.5px monospace'; ctx.fillText('RX', x + 97, y + 74);
         if (alm) {
           const ph = (state.simMs % 600) / 600;
           for (let i = 0; i < 2; i++) {
             const q = (ph + i * 0.5) % 1;
-            ctx.beginPath(); ctx.arc(x + 114, y + 68, 9 + q * 18, 0, Math.PI * 2);
+            ctx.beginPath(); ctx.arc(x + 122, y + 70, 9 + q * 18, 0, Math.PI * 2);
             ctx.strokeStyle = c.error; ctx.globalAlpha = 1 - q; ctx.lineWidth = 1.8; ctx.stroke();
           }
           ctx.globalAlpha = 1;
@@ -527,14 +530,17 @@ void loop() {
       ctx.strokeStyle = (!state.txPower || !state.rxPower) ? c.muted : ok ? c.success : c.error;
       ctx.globalAlpha = 0.65; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore();
 
-      const mx = (a.x + m.x) / 2, my = (a.y + m.y) / 2 - 10;
-      const txt = `${d.toFixed(1)} m ${ok ? '· IN RANGE' : '· OUT OF RANGE'}`;
-      ctx.font = '700 11px monospace'; const tw = ctx.measureText(txt).width + 14;
-      rrect(mx - tw / 2, my - 11, tw, 20, 10); ctx.fillStyle = c.card; ctx.fill();
-      ctx.strokeStyle = ok ? c.success : c.error; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = ok ? c.success : c.error; ctx.textAlign = 'center'; ctx.fillText(txt, mx, my + 3);
-
       drawUnit(a, false, c); drawUnit(m, true, c);
+
+      // Draw distance pill ON TOP so it is never clipped behind the cards
+      const txt = `${d.toFixed(1)} m ${ok ? '· IN RANGE' : '· OUT OF RANGE'}`;
+      ctx.font = '700 11px monospace'; const tw = ctx.measureText(txt).width + 16;
+      const cardsClose = Math.abs(a.x - m.x) < 160 + tw && Math.abs(a.y - m.y) < 100;
+      const mx = clamp((a.x + m.x) / 2, tw / 2 + 8, w - tw / 2 - 8);
+      const my = clamp(cardsClose ? Math.max(a.y, m.y) + 64 : (a.y + m.y) / 2, 34, h - 32);
+      rrect(mx - tw / 2, my - 11, tw, 22, 11); ctx.fillStyle = c.card; ctx.fill();
+      ctx.strokeStyle = ok ? c.success : c.error; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = ok ? c.success : c.error; ctx.textAlign = 'center'; ctx.fillText(txt, mx, my + 4);
       ctx.fillStyle = c.muted; ctx.font = '500 11px system-ui, sans-serif'; ctx.textAlign = 'left';
       ctx.fillText('Drag either device · No wires between System 1 and System 2', 26, 20);
     }
@@ -604,8 +610,8 @@ void loop() {
       const a = toS(state.alarmPos.x, state.alarmPos.y, r.width, r.height);
       const m = toS(state.movingPos.x, state.movingPos.y, r.width, r.height);
       const wp = toW(px, py, r.width, r.height);
-      if (Math.abs(px - m.x) < 70 && Math.abs(py - m.y) < 46) { state.drag = 'm'; state.offset = { x: state.movingPos.x - wp.x, y: state.movingPos.y - wp.y }; canvas.setPointerCapture(e.pointerId); }
-      else if (Math.abs(px - a.x) < 70 && Math.abs(py - a.y) < 46) { state.drag = 'a'; state.offset = { x: state.alarmPos.x - wp.x, y: state.alarmPos.y - wp.y }; canvas.setPointerCapture(e.pointerId); }
+      if (Math.abs(px - m.x) < 76 && Math.abs(py - m.y) < 48) { state.drag = 'm'; state.offset = { x: state.movingPos.x - wp.x, y: state.movingPos.y - wp.y }; canvas.setPointerCapture(e.pointerId); }
+      else if (Math.abs(px - a.x) < 76 && Math.abs(py - a.y) < 48) { state.drag = 'a'; state.offset = { x: state.alarmPos.x - wp.x, y: state.alarmPos.y - wp.y }; canvas.setPointerCapture(e.pointerId); }
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!state.drag) return;
@@ -620,7 +626,7 @@ void loop() {
     document.getElementById('btnAudio').addEventListener('click', (e) => { state.audio = !state.audio; e.target.textContent = `Buzzer Sound: ${state.audio ? 'ON' : 'OFF'}`; syncAudio(); });
     document.getElementById('btnTheme').addEventListener('click', (e) => { const lt = document.body.classList.toggle('light'); e.target.textContent = lt ? 'Dark Mode' : 'Light Mode'; });
     document.getElementById('btnReset').addEventListener('click', () => {
-      state.alarmPos = { x: 2.2, y: 2.55 }; state.movingPos = { x: 4.7, y: 2.55 };
+      state.alarmPos = { x: 2.0, y: 2.65 }; state.movingPos = { x: 5.0, y: 2.65 };
       state.wall = false; state.noise = 0; state.baseRange = 5.0; state.txPower = true; state.rxPower = true;
       document.getElementById('sliderRange').value = '5.0'; document.getElementById('sliderNoise').value = '0';
       document.getElementById('btnWall').textContent = 'Wall Obstacle: OFF';
